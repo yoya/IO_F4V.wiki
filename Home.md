@@ -48,6 +48,16 @@ build は stco (チャンクの位置) を書き直さないので、mdat より
 
 メソッドの一覧や設計は [IO_ISOBMFF の Wiki](https://github.com/yoya/IO_ISOBMFF/wiki) にあります (IO_F4V が足したメソッドは無い)。
 
+# 関連ライブラリ
+
+| ライブラリ | 関係 |
+|---|---|
+| [IO_Bit](https://github.com/yoya/IO_Bit/wiki) | バイト・ビット単位で読み書きする土台のライブラリ |
+| [IO_ISOBMFF](https://github.com/yoya/IO_ISOBMFF/wiki) | IO_F4V は IO_ISOBMFF を継承する (依存)。メソッドの説明はこちら |
+| [IO_FLV](https://github.com/yoya/IO_FLV/wiki) | 同じ Flash Video の、FLV 形式のほう |
+
+ほかの動画の形式: [IO_HEVC](https://github.com/yoya/IO_HEVC/wiki), [IO_AV1](https://github.com/yoya/IO_AV1/wiki), [IO_VP6](https://github.com/yoya/IO_VP6/wiki), [IO_Matroska](https://github.com/yoya/IO_Matroska/wiki)。IO_* の全体は [IO_Bit の Wiki](https://github.com/yoya/IO_Bit/wiki) の一覧にあります。
+
 # テスト
 
 ```
