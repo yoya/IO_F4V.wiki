@@ -10,7 +10,10 @@ IO_F4V は、F4V (Flash Video のうち、ISOBMFF/MP4 形式のもの) の box �
 
 ## インストール
 
+yoya/io_f4v は Packagist に登録されていないので、Composer ではリポジトリを指定してから入れます。
+
 ```
+% composer config repositories.io_f4v vcs https://github.com/yoya/IO_F4V
 % composer require yoya/io_f4v
 ```
 
