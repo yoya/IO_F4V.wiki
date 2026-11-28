@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 320" width="780" height="320" font-family="sans-serif" font-size="12">
+  <defs>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2f7d2a"/></marker>
+    <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c0392b"/></marker>
+  </defs>
+  <rect width="780" height="320" fill="#fff"/>
+  <text x="20" y="26" font-size="15" font-weight="bold" fill="#222">moov を前に移したときの stco (映像の最初のチャンク)</text>
+  <text x="20" y="46" fill="#666" font-size="11">横幅はバイト数の比。ftyp と free は細い線</text>
+  <!-- original -->
+  <text x="20" y="72" fill="#333">元のファイル</text>
+  <g stroke="#333">
+    <rect x="160" y="58" width="3" height="28" fill="#d6f0d0"/>
+    <rect x="163" y="58" width="1" height="28" fill="#e8e8e8"/>
+    <rect x="164" y="58" width="470" height="28" fill="#ffe2b8"/>
+    <rect x="634" y="58" width="126" height="28" fill="#cfe3ff"/>
+  </g>
+  <g fill="#222" font-size="11" text-anchor="middle"><text x="399" y="76">mdat (40〜)</text><text x="697" y="76">moov (6107〜)</text></g>
+  <path d="M697,86 C697,110 170,110 167,88" fill="none" stroke="#2f7d2a" stroke-width="1.5" marker-end="url(#g)"/>
+  <text x="400" y="122" fill="#2f7d2a" font-size="11" text-anchor="middle">stco = 48 → mdat の中身の先頭 (正しい)</text>
+  <!-- IO reorder -->
+  <text x="20" y="160" fill="#333">IO_F4V で並べ替え</text>
+  <text x="20" y="176" fill="#333" font-size="11">(build で stco はそのまま)</text>
+  <g stroke="#333">
+    <rect x="160" y="146" width="3" height="28" fill="#d6f0d0"/>
+    <rect x="163" y="146" width="127" height="28" fill="#cfe3ff"/>
+    <rect x="290" y="146" width="1" height="28" fill="#e8e8e8"/>
+    <rect x="291" y="146" width="469" height="28" fill="#ffe2b8"/>
+  </g>
+  <g fill="#222" font-size="11" text-anchor="middle"><text x="226" y="164">moov (32〜)</text><text x="525" y="164">mdat (1681〜)</text></g>
+  <path d="M240,174 C240,200 170,200 167,176" fill="none" stroke="#c0392b" stroke-width="1.5" marker-end="url(#r)"/>
+  <text x="250" y="206" fill="#c0392b" font-size="11">stco = 48 のまま → moov の中を指す (再生できない)</text>
+  <!-- ffmpeg faststart -->
+  <text x="20" y="248" fill="#333">ffmpeg の +faststart</text>
+  <text x="20" y="264" fill="#333" font-size="11">(stco を書き直す)</text>
+  <g stroke="#333">
+    <rect x="160" y="234" width="3" height="28" fill="#d6f0d0"/>
+    <rect x="163" y="234" width="125" height="28" fill="#cfe3ff"/>
+    <rect x="288" y="234" width="1" height="28" fill="#e8e8e8"/>
+    <rect x="289" y="234" width="471" height="28" fill="#ffe2b8"/>
+  </g>
+  <g fill="#222" font-size="11" text-anchor="middle"><text x="225" y="252">moov (32〜)</text><text x="524" y="252">mdat (1657〜)</text></g>
+  <path d="M240,262 C240,288 292,288 294,264" fill="none" stroke="#2f7d2a" stroke-width="1.5" marker-end="url(#g)"/>
+  <text x="310" y="292" fill="#2f7d2a" font-size="11">stco = 1665 → mdat の中身の先頭 (正しい)</text>
+</svg>

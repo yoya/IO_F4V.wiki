@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 345" width="780" height="345" font-family="sans-serif" font-size="12">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c46a00"/></marker></defs>
+  <rect width="780" height="345" fill="#fff"/>
+  <text x="20" y="26" font-size="15" font-weight="bold" fill="#222">サンプルテーブルからフレームの位置を求める (sample.f4v の映像)</text>
+  <g stroke="#333">
+    <rect x="20" y="44" width="230" height="84" fill="#eadcff"/>
+    <rect x="270" y="44" width="230" height="84" fill="#fff6cc"/>
+    <rect x="520" y="44" width="240" height="84" fill="#cfe3ff"/>
+  </g>
+  <g fill="#222" font-size="11">
+    <text x="30" y="62" font-weight="bold" font-size="12">stsc (サンプル → チャンク)</text>
+    <text x="30" y="82">チャンク 1 から: 2 サンプルずつ</text>
+    <text x="30" y="98">チャンク 2 から: 1 サンプルずつ</text>
+    <text x="30" y="118">→ 1, 2 はチャンク 1、3 はチャンク 2 …</text>
+    <text x="280" y="62" font-weight="bold" font-size="12">stsz (サンプルの大きさ)</text>
+    <text x="280" y="82">1: 1156 (キーフレーム)</text>
+    <text x="280" y="98">2: 47   3: 60   4: 57 …</text>
+    <text x="280" y="118">10 サンプル</text>
+    <text x="530" y="62" font-weight="bold" font-size="12">stco (チャンクの位置)</text>
+    <text x="530" y="82">1: 48     2: 1533</text>
+    <text x="530" y="98">3: 2214   4: 2644 …</text>
+    <text x="530" y="118">9 チャンク</text>
+  </g>
+  
+  <g stroke="#333">
+    <rect x="20" y="172" width="4" height="40" fill="#e8e8e8"/>
+    <rect x="24" y="172" width="555" height="40" fill="#ffe2b8"/>
+    <rect x="579" y="172" width="23" height="40" fill="#ffe2b8"/>
+    <rect x="602" y="172" width="135" height="40" fill="#d6f0d0"/>
+    <rect x="737" y="172" width="29" height="40" fill="#ffe2b8"/>
+  </g>
+  <g fill="#222" font-size="11" text-anchor="middle">
+    <text x="300" y="190">チャンク 1 の サンプル 1 (1156 バイト)</text><text x="300" y="205">キーフレーム</text>
+    <text x="590" y="196">2</text>
+    <text x="670" y="190">音声の</text><text x="670" y="205">チャンク 1</text>
+    <text x="752" y="196">3</text>
+  </g>
+  <g fill="#666" font-size="11" text-anchor="middle"><text x="24" y="228">48</text><text x="579" y="240">1204</text><text x="618" y="228">1251</text><text x="740" y="240">1533</text></g>
+  <path d="M560,128 C560,156 30,148 25,170" fill="none" stroke="#c46a00" stroke-width="1.5" marker-end="url(#a)"/>
+  <path d="M700,128 C700,150 744,150 745,170" fill="none" stroke="#c46a00" stroke-width="1.5" marker-end="url(#a)"/>
+  <g fill="#333" font-size="12">
+    <text x="20" y="270">サンプル 2 の位置 = stco[チャンク 1] + stsz[サンプル 1] = 48 + 1156 = 1204、大きさは stsz[サンプル 2] = 47</text>
+    <text x="20" y="292">サンプル 3 の位置 = stco[チャンク 2] = 1533 (チャンク 2 の最初のサンプル)</text>
+    <text x="20" y="314" fill="#666" font-size="11">帯は mdat の 40〜1600 バイト目 (横幅はバイト数の比)。</text>
+    <text x="20" y="332" fill="#666" font-size="11">時刻は stts (1 サンプル 1024、TimeScale 10240 で 0.1 秒)。キーフレームは stss (サンプル 1 だけ)</text>
+  </g>
+</svg>
