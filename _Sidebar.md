@@ -9,6 +9,7 @@
 ### リンク
 
 - [GitHub リポジトリ](https://github.com/yoya/IO_F4V)
+- [Packagist (yoya/io_f4v)](https://packagist.org/packages/yoya/io_f4v)
 
 ---
 
