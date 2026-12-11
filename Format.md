@@ -332,6 +332,14 @@ IO_F4V は IO_ISOBMFF をそのまま継承したクラスです。box の木は
 mdhd、edts、minf (その下のサンプルテーブル)、udta と、F4V 独自の box は解釈しません。書き出すときは元のバイト列を写し、stco は書き直しません。
 細かい制限は [README の「既知の制限」](https://github.com/yoya/IO_F4V#既知の制限) と、[IO_ISOBMFF の既知の制限](https://github.com/yoya/IO_ISOBMFF/wiki/Design#既知の制限) にあります。
 
+## mdat の size が 0 と 1 で変わるヘッダ長
+
+`moov_first.f4v` の末尾にある `mdat` は size=0。メディアデータは 8 バイトの基本ヘッダの直後から EOF まで続く。いっぽう `large_mdat.f4v` は size=1 の直後に通常どおり type があり、続く 8 バイトが largesize。通常の mdat ならヘッダは合計 16 バイトになる。largesize はその 16 バイトも含む。
+
+size=0 の mdat の後ろへ単純に box を追記すると、そのバイト列まで mdat に取り込まれる。末尾を伸ばせばよいか、先に既存 box の size を確定する必要があるかは、この 4 バイトで決まる。
+
+[テストデータ生成コード](https://github.com/yoya/IO_F4V/blob/master/tests/data/make.php) · [テストの期待値](https://github.com/yoya/IO_F4V/blob/master/tests/run.php)
+
 ## 仕様
 
 - [Adobe Flash Video File Format Specification Version 10.1](https://veovera.org/docs/legacy/video-file-format-v10-1-spec.pdf) (F4V と FLV の仕様の写し)
