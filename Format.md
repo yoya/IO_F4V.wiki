@@ -45,9 +45,9 @@ F4V の仕様が ISOBMFF に足したものは、主に次の 3 つです。
 
 ![sample.f4v の全体の形](https://raw.githubusercontent.com/wiki/yoya/IO_F4V/images/f4v-overview.svg)
 
-- **ftyp**: ブランド `f4v `。
-- **mdat**: 映像と音声のデータ。フレーム (サンプル) が、いくつかずつのまとまり (チャンク) にされて、映像と音声が交互に並びます。
-- **moov**: 目録。track (映像と音声で 1 つずつ) ごとに、サンプルの時刻・大きさ・位置の表を持ちます。
+- `ftyp`: ブランド `f4v `。
+- `mdat`: 映像と音声のデータ。フレーム (サンプル) が、いくつかずつのまとまり (チャンク) にされて、映像と音声が交互に並びます。
+- `moov`: 目録。track (映像と音声で 1 つずつ) ごとに、サンプルの時刻・大きさ・位置の表を持ちます。
 
 # レベル 2: 基礎
 
@@ -290,29 +290,29 @@ IO_F4V (IO_ISOBMFF) はサンプルテーブルを解釈しないので、この
 
 ## 版や拡張の違い
 
-- **version 1**: mvhd、tkhd、mdhd は version 1 で時刻と長さが 64 ビットになります。4 GiB を超えるファイルでは stco の代わりに co64 を使います。
-- **HTTP ストリーミング (Flash Player 10.1 から)**: 動画を「セグメント」と、その中の「フラグメント」に分けて HTTP で配ります (F4F)。
+- version 1: mvhd、tkhd、mdhd は version 1 で時刻と長さが 64 ビットになります。チャンクの位置が 32 ビットに収まらない (4 GiB を超える) ときは、stco の代わりに co64 を使います。
+- HTTP ストリーミング (Flash Player 10.1 から): 動画を「セグメント」と、その中の「フラグメント」に分けて HTTP で配ります (F4F)。
   フラグメントは afra、abst、moof (Movie Fragment)、mdat の順の box で、ftyp や moov を持ちません。全体の目次は F4M というマニフェストファイルです。
-- **暗号化**: Adobe の DRM で track を暗号化すると、stsd の形式が `encv` などになり、元の形式は `frma` に入ります。
+- 暗号化: Adobe の DRM で track を暗号化すると、stsd の形式が `encv` などになり、元の形式は `frma` に入ります。
 
 ## よくある落とし穴・互換性
 
-- **moov と mdat の順番**: 仕様は ftyp、moov、mdat の順を勧めています (moov が先にあると、ダウンロードしながら再生を始められる)。ffmpeg は既定では mdat を先に書くので、`sample.f4v` も moov が後ろです。
+- moov と mdat の順番: 仕様は ftyp、moov、mdat の順を勧めています (moov が先にあると、ダウンロードしながら再生を始められる)。ffmpeg は既定では mdat を先に書くので、`sample.f4v` も moov が後ろです。
   `ffmpeg -i sample.f4v -c copy -movflags +faststart -f f4v fast.f4v` で moov を前に移すと、ffmpeg は stco の値をすべて書き直します (映像の最初のチャンクは 48 から 1665 になる)。
-- **stco の書き直し**: IO_F4V の `build()` は stco を書き直しません。box の順番を変えたり、mdat より前の box の大きさを変えたりすると、フレームの位置がずれて再生できなくなります。
+- stco の書き直し: IO_F4V の `build()` は stco を書き直しません。box の順番を変えたり、mdat より前の box の大きさを変えたりすると、フレームの位置がずれて再生できなくなります。
 
   ![box を並べ替えたときの stco のずれ](https://raw.githubusercontent.com/wiki/yoya/IO_F4V/images/f4v-faststart.svg)
 
   `sample.f4v` の `boxTree` を ftyp、moov、free、mdat の順にして `build()` したファイルは、ffmpeg で `Invalid NAL unit size` などのエラーになります。何も変えずに `build()` すれば、元と同じバイト列になります。
-- **`ERROR mdat no _mdatId`**: F4V を `build()` すると、IO_ISOBMFF が標準エラーにこう出します。iloc (画像の item の表) が無いためで、出力には影響しません。
-- **ブランドの空白**: `f4v ` は 4 文字目が空白です。文字列で比べるときに落とさないようにします。
-- **udta の中の meta**: ffmpeg は udta の中に iTunes 形式の meta (hdlr が `mdir`、ilst) を書きます。Flash Player は udta の中身を無視します。
+- `ERROR mdat no _mdatId`: F4V を `build()` すると、IO_ISOBMFF が標準エラーにこう出します。iloc (画像の item の表) が無いためで、出力には影響しません。
+- ブランドの空白: `f4v ` は 4 文字目が空白です。文字列で比べるときに落とさないようにします。
+- udta の中の meta: ffmpeg は udta の中に iTunes 形式の meta (hdlr が `mdir`、ilst) を書きます。Flash Player は udta の中身を無視します。
 
 ## 安全 (攻撃に使われる点)
 
-- **表の大きさ**: stsz の SizeCount や stco の OffsetCount などは、box の大きさを超える値を入れられます。数を信じてメモリを取らず、box の残りのバイト数と比べます。
-- **位置**: stco の値は、mdat の外やファイルの外を指すことがあります。サンプルを読む前に範囲を確かめます。
-- **表どうしの食い違い**: stts、stsc、stsz のサンプルの数が合わないことがあります。どれかの表の終わりで止めるようにします。
+- 表の大きさ: stsz の SizeCount や stco の OffsetCount などは、box の大きさを超える値を入れられます。数を信じてメモリを取らず、box の残りのバイト数と比べます。
+- 位置: stco の値は、mdat の外やファイルの外を指すことがあります。サンプルを読む前に範囲を確かめます。
+- 表どうしの食い違い: stts、stsc、stsz のサンプルの数が合わないことがあります。どれかの表の終わりで止めるようにします。
 - 共通の注意は [ISOBMFF 形式](https://github.com/yoya/IO_ISOBMFF/wiki/Format) の「安全」にあります。
 
 ## 道具
@@ -334,9 +334,10 @@ mdhd、edts、minf (その下のサンプルテーブル)、udta と、F4V 独�
 
 ## mdat の size が 0 と 1 で変わるヘッダ長
 
-`moov_first.f4v` の末尾にある `mdat` は size=0。メディアデータは 8 バイトの基本ヘッダの直後から EOF まで続く。いっぽう `large_mdat.f4v` は size=1 の直後に通常どおり type があり、続く 8 バイトが largesize。通常の mdat ならヘッダは合計 16 バイトになる。largesize はその 16 バイトも含む。
+`moov_first.f4v` の最後の `mdat` は size が 0 です。中身は 8 バイトのヘッダの直後から、ファイルの終わりまで続きます。
+`large_mdat.f4v` の `mdat` は size が 1 で、type の後ろの 8 バイトが largesize です。ヘッダは 16 バイトになり、largesize はこの 16 バイトも含めた長さです。
 
-size=0 の mdat の後ろへ単純に box を追記すると、そのバイト列まで mdat に取り込まれる。末尾を伸ばせばよいか、先に既存 box の size を確定する必要があるかは、この 4 バイトで決まる。
+size が 0 の mdat の後ろに box を書き足すと、その box も mdat の中身として読まれます。書き足す前に、size を実際の長さに入れ直します。
 
 [テストデータ生成コード](https://github.com/yoya/IO_F4V/blob/master/tests/data/make.php) · [テストの期待値](https://github.com/yoya/IO_F4V/blob/master/tests/run.php)
 
