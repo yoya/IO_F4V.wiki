@@ -564,7 +564,6 @@ IO_F4V (IO_ISOBMFF) はサンプルテーブルを解釈しないので、この
   ![box を並べ替えたときの stco のずれ](https://raw.githubusercontent.com/wiki/yoya/IO_F4V/images/f4v-faststart.svg)
 
   `sample.f4v` の `boxTree` を ftyp、moov、free、mdat の順にして `build()` したファイルは、ffmpeg で `Invalid NAL unit size` などのエラーになります。何も変えずに `build()` すれば、元と同じバイト列になります。
-- `ERROR mdat no _mdatId`: F4V を `build()` すると、IO_ISOBMFF が標準エラーにこう出します。iloc (画像の item の表) が無いためで、出力には影響しません。
 - ブランドの空白: `f4v ` は 4 文字目が空白です。文字列で比べるときに落とさないようにします。
 - udta の中の meta: ffmpeg は udta の中に iTunes 形式の meta (hdlr が `mdir`、ilst) を書きます。Flash Player は udta の中身を無視します。
 
