@@ -11,8 +11,8 @@ IO_F4V の使い方は [README](https://github.com/yoya/IO_F4V) と [IO_ISOBMFF 
 |---|---|---|
 | 1. 入門 | F4V や MP4 を見たことがある人 | F4V とは何か、FLV との違い、全体の形 |
 | 2. 基礎 | バイナリを読んでみたい人 | ブランド、ビッグエンディアン、実際のバイト列、ダンプ |
-| 3. 詳細 | パーサを書く・直す人 | mvhd、hdlr、サンプルテーブル (stsd, stts, stsc, stsz, stco)、F4V 独自の box |
-| 4. 実務 | 実際のファイルを扱う人 | フレームの探し方、HTTP ストリーミング、box の順番の落とし穴、安全、道具 |
+| 3. 詳細 | パーサを書く・直す人 | mvhd、hdlr、サンプルテーブル (stsd, stts, stsc, stsz, stco)、F4V 独自の box、box の全一覧、サンプルエントリ、ilst のタグ、HTTP ストリーミング、DRM、特別な値 |
+| 4. 実務 | 実際のファイルを扱う人 | フレームの探し方、HTTP ストリーミング、box の順番の落とし穴、安全、仕様書の誤り、ffmpeg の出力、道具、うんちく |
 
 例に使う `sample.f4v` は、ffmpeg で 32x32・10 fps・1 秒の H.264 の映像と、22050 Hz の AAC の音声を `-f f4v` でまとめた 7748 バイトのファイルです。
 
@@ -273,6 +273,266 @@ minf の下の stbl に、サンプル (映像の 1 フレーム、音声の 1 �
 | `rtmp` (`amhp`, `amto`) | stsd の中 | Adobe Mux Hint のサンプルの形式 |
 | `encv` `enca` `encr` と `adkm` など | stsd の中 | 暗号化した track (Adobe の DRM) |
 
+## F4V の box の全一覧
+
+仕様書の表 1 (F4V の box の木) と表 2 (stsd の中の木) に載っている box と、3 章のメタデータの box です。仕様書で Adobe が決めたものは「Adobe」の列に印を付けています。「必須」は仕様書の Required の欄で、親の box があるときに要るかどうかです。
+「IO_F4V」の列は IO_ISOBMFF の扱いで、「生のまま」は中身を読まずに元のバイト列を写すことです。親が生のままなら、その中の box は木に出ません。
+
+![F4V の box の木](https://raw.githubusercontent.com/wiki/yoya/IO_F4V/images/f4v-box-tree.svg)
+
+| box | 置き場所 | 必須 | Adobe | 中身 | IO_F4V |
+|---|---|---|---|---|---|
+| `ftyp` | 最上位 | Y | | ブランド。moov と mdat より前、できれば先頭 | 解釈 |
+| `pdin` | 最上位 | N | | 転送速度 (バイト/秒) と再生を始めるまでの待ち時間 (ミリ秒) の組の列 | 生のまま |
+| `afra` | 最上位 | HTTP ストリーミングで Y | ○ | fragment の中のランダムアクセスの位置の表 | 生のまま |
+| `abst` | 最上位 | HTTP ストリーミングで Y | ○ | 起動情報。サーバ、品質、セグメントとフラグメントの表 | 生のまま |
+| `asrt` | abst | Y | ○ | セグメントの表 (ランレングス) | 生のまま |
+| `afrt` | abst | Y | ○ | フラグメントの表 (ランレングス) | 生のまま |
+| `moov` | 最上位 | Y | | ムービーのコンテナ。1 つ | コンテナ |
+| `mvhd` | moov | Y | | timescale、長さ、行列、次の track の ID | 解釈 |
+| `trak` | moov | Y | | track のコンテナ。1 つ以上 | コンテナ |
+| `tkhd` | trak | Y | | track の ID、長さ、音量、行列、幅と高さ | 解釈 |
+| `edts` | trak | N | | 編集リストのコンテナ。無ければ時間軸はそのまま対応 | 生のまま |
+| `elst` | edts | N | | 編集リスト (長さ、メディアの時刻、速さ) | 生のまま |
+| `mdia` | trak | Y | | メディアのコンテナ | コンテナ |
+| `mdhd` | mdia | Y | | track の timescale、長さ、言語 | 生のまま |
+| `hdlr` | mdia | Y | | track の種類 (`vide` `soun` `data` `hint`) | 解釈 |
+| `minf` | mdia | Y | | メディア情報のコンテナ | 生のまま |
+| `vmhd` | minf | 映像で Y | | 合成の方法と色。flags は 1 | 生のまま |
+| `smhd` | minf | 音声で Y | | 左右のバランス (8.8 の固定小数) | 生のまま |
+| `hmhd` | minf | ヒントで Y | | PDU の最大と平均の大きさ、ビットレート | 生のまま |
+| `nmhd` | minf | ほかの track で Y | | 中身は version と flags だけ | 生のまま |
+| `dinf` | minf | Y | | データの在りかのコンテナ | 生のまま |
+| `dref` | dinf | Y | | データの参照の表。F4V では `url ` だけ | 生のまま |
+| `url ` | dref | Y | | flags が 1 なら同じファイル (文字列は無し) | 生のまま |
+| `stbl` | minf | Y | | サンプルテーブルのコンテナ | 生のまま |
+| `stsd` | stbl | Y | | サンプルエントリの列 (下の表 2) | 生のまま |
+| `stts` | stbl | Y | | 復号の時刻 | 生のまま |
+| `ctts` | stbl | N | | 表示の時刻のずれ | 生のまま |
+| `stsc` | stbl | Y | | サンプルとチャンクの対応 | 生のまま |
+| `stsz` | stbl | N | | サンプルの大きさ | 生のまま |
+| `stco` / `co64` | stbl | どちらか Y | | チャンクの位置 (32 / 64 ビット) | 生のまま |
+| `stss` | stbl | N | | キーフレームの番号 | 生のまま |
+| `sdtp` | stbl、traf | N | | サンプルの依存関係 (1 サンプル 1 バイト) | 生のまま |
+| `mvex` | moov | N | | fragment があるときの既定値のコンテナ | 生のまま |
+| `mehd` | mvex | N | | fragment を含めた全体の長さ | 生のまま |
+| `trex` | mvex | Y | | track ごとの fragment の既定値 | 生のまま |
+| `auth` `titl` `dscp` `cprt` | moov | N | ○ | 作者、題名、説明、著作権 (言語と文字列) | 生のまま |
+| `udta` | moov、trak | N | | ユーザーデータ。Flash Player は中身を無視する | 生のまま |
+| `uuid` | 最上位 | N | ○ | XMP のメタデータ。moov の直後に置く | 生のまま |
+| `moof` | 最上位 | HTTP ストリーミングで Y | | ムービーフラグメント | 生のまま |
+| `mfhd` | moof | Y | | 1 から始まる通し番号 | 生のまま |
+| `traf` | moof | N | | track フラグメント | 生のまま |
+| `tfhd` | traf | Y | | track の ID と既定値 | 生のまま |
+| `trun` | traf | N | | サンプルの列 | 生のまま |
+| `mdat` | 最上位 | HTTP ストリーミング以外で Y | | メディアデータ | 生のまま |
+| `meta` | 最上位、moov、trak | N | | メタデータのコンテナ (version と flags は 0) | コンテナ |
+| `ilst` | meta | N | | タグの列 (下の「ilst のタグ」) | 生のまま |
+| `free` / `skip` | どこでも | N | | 空き | 生のまま |
+| `mfra` | 最上位 | N | | ランダムアクセスの表。ファイルの最後に置く | 生のまま |
+| `tfra` | mfra | N | | track ごとのランダムアクセスの位置 | 生のまま |
+| `mfro` | mfra | Y | | mfra の長さ。mfra の最後に置く | 生のまま |
+
+stsd の中 (仕様書の表 2) は次のとおりです。
+
+| box | 置き場所 | 必須 | Adobe | 中身 |
+|---|---|---|---|---|
+| 符号化方式ごとのサンプルエントリ | stsd | 暗号化しないなら Y | | 下の「サンプルエントリの type」 |
+| `rtmp` | stsd | HTTP ストリーミングで Y | ○ | Adobe Mux Hint のサンプルエントリ |
+| `amhp` | rtmp | Y | ○ | ヒントのモードの表 |
+| `amto` | rtmp | N | ○ | 最初のヒントのサンプルの時刻 |
+| `encv` `enca` `encr` | stsd | 暗号化で Y | | 暗号化した映像、音声、データのサンプルエントリ。元のエントリの後ろに sinf を足したもの |
+| `sinf` | encv など | Y | | 保護方式の情報のコンテナ |
+| `frma` | sinf | Y | | 元のサンプルエントリの type |
+| `schm` | sinf | Y | | 方式。`adkm`、version 1 |
+| `schi` | sinf | Y | | 方式の情報のコンテナ |
+| `adkm` | schi | Y | ○ | Adobe の DRM の鍵管理 |
+| `ahdr` | adkm | Y | ○ | 暗号の形式の版 (1: FMRMS 1.x、2: Flash Access 2.0) |
+| `aprm` | ahdr | Y | ○ | 標準の暗号のパラメータ |
+| `aeib` | aprm | Y | ○ | 暗号の方式 (`AES-CBC`) と鍵の長さ (16 バイト) |
+| `akey` | aprm | Y | ○ | 鍵を取りに行く情報 |
+| `aps` | akey | N | ○ | FMRMS 1.x のパラメータ (仕様書は中身を書いていない) |
+| `flxs` | akey | N | ○ | Flash Access 2.0 のパラメータ (Base64 の文字列) |
+| `asig` | ahdr | N | ○ | Adobe の署名 (仕様書は中身を書いていない) |
+| `adaf` | adkm | Y | ○ | サンプルの前に付けるヘッダの形式 (選択的な暗号、IV の長さ 16) |
+
+IO_ISOBMFF は minf より下を読まないので、表 2 の box はどれも木に出ません。
+
+### テキストのサンプルの中の box
+
+`text` や `tx3g` のサンプル (mdat の中) に入れる box です。中身は ActionScript の `onTextData` に渡されます。
+
+| box | 中身 |
+|---|---|
+| `styl` | 文字の範囲ごとのフォント、大きさ、色 (RGBA) |
+| `hlit` | 強調する文字の範囲 |
+| `hclr` | 強調の色 (RGB、各 16 ビット) |
+| `krok` | カラオケ。開始時刻と、終了時刻と文字の範囲の組の列 |
+| `dlay` | スクロールの遅れ |
+| `drpo` | 影のずれ (x、y) |
+| `drpt` | 影の不透明度 (16 ビット) |
+| `href` | 文字の範囲に付けるリンクの URL と ALT の文字列 |
+| `tbox` | 文字の枠 (上、左、下、右) |
+| `blnk` | 点滅させる文字の範囲 |
+| `twrp` | 折り返すかどうか |
+
+## サンプルエントリの type と符号化方式
+
+| 種類 | type | 16 進 | 補足 |
+|---|---|---|---|
+| MP3 | `.mp3` | 0x2E6D7033 | 先頭の `.` で 4 文字にする |
+| AAC | `mp4a` | 0x6D703461 | 中に `esds`。オブジェクトタイプ 1 (Main)、2 (LC)、5 (HE、SBR) |
+| GIF | `gif ` | 0x67696620 | 静止画。末尾は空白 |
+| PNG | `png ` | 0x706E6720 | 静止画。末尾は空白 |
+| JPEG | `jpeg` | 0x6A706567 | 静止画 |
+| H.264 | `avc1` `H264` `h264` | 0x61766331 0x48323634 0x68323634 | 中に `avcC`。ヘッダの後の 1 バイト目がプロファイル、3 バイト目がレベル |
+| VP6 | `VP6F` `VP6A` `VP60` `VP61` `VP62` | 0x56503646 〜 0x56503632 | |
+| テキスト | `text` `tx3g` | 0x74657874 0x74783367 | ActionScript に渡す |
+| AMF | `amf0` `amf3` | 0x616D6630 0x616D6633 | キューポイント (下の「AMF のデータ track」) |
+| ヒント | `hint` `rtmp` | | `rtmp` は HTTP ストリーミング |
+
+Flash Player が受け付ける H.264 のプロファイル (avcC のプロファイルの値) は、0 (プロファイルを書いていない古いファイル)、66 (Baseline)、77 (Extended)、88 (Main)、100 (High)、110 (High 10)、122 (High 4:2:2)、144 (High 4:4:4) です。仕様書は 88 を Main、77 を Extended としていますが、H.264 の profile_idc では 77 が Main、88 が Extended です (下の「仕様書の誤り」)。
+
+VisualSampleEntry の決まった値は、解像度 0x00480000 (72 dpi)、frame_count 1、depth 0x0018、最後の pre_defined が −1 です。AudioSampleEntry は、チャンネル数 2、サンプルの大きさ 16 が既定で、サンプリング周波数は 16.16 の固定小数です。
+
+## ilst のタグ
+
+仕様書の ilst は、4 バイトの TagCount の後に TAGRECORD が並びます。TAGRECORD は「長さ、タグの名前 (4 バイト)、データの長さ、`data`、DataType、予約 (0)、データ」です。ファイル全体で、ilst と auth などのタグを合わせて 256 個までです。
+
+| DataType | 中身 |
+|---|---|
+| 0 | 独自のデータ。タグが `trkn` か `disk` なら UI32 1 つ |
+| 1 | 文字列 |
+| 13、14 | バイナリ |
+| 21 | 汎用のデータ |
+
+auth、titl、dscp、cprt は FullBox (version 0) で、1 ビットの pad、5 ビット × 3 の言語 (mdhd と同じ)、文字列 (65535 バイトまで) です。
+
+## AMF のデータ track (キューポイント)
+
+AMF0 か AMF3 のサンプルを持つデータ track は、hdlr が `data`、メディアヘッダが `nmhd`、サンプルエントリが `amf0` か `amf3` です。stts の時刻に AMF を復号し、ctts の時刻に ActionScript に渡します。データ track は 1 つだけです。
+サンプルの最初の値が、呼び出すメソッドの名前です。次の名前は Flash Player が使うので、ActionScript には渡りません。
+
+`attachAudio` `attachVideo` `call` `close` `getBufferInfo` `onStatus` `pause` `play` `play2` `publish` `receiveAudio` `receiveVideo` `seek` `send` `setBufferTime`
+
+## HTTP ストリーミングの box
+
+Flash Player 10.1 からの HTTP ストリーミングでは、マニフェスト (F4M) と、fragment を持つ F4V (F4F) を使います。
+
+![HTTP ストリーミングのセグメントとフラグメント](https://raw.githubusercontent.com/wiki/yoya/IO_F4V/images/f4v-http-streaming.svg)
+
+abst (FullBox) の主な欄です。
+
+| 欄 | 大きさ | 中身 |
+|---|---|---|
+| BootstrapinfoVersion | 4 | 起動情報の版 |
+| Profile | 2 ビット | 0: Named Access、1: Range Access |
+| Live | 1 ビット | 1 ならライブ |
+| Update | 1 ビット | 0 なら全体、1 なら前の版への差分 |
+| Reserved | 4 ビット | 0 |
+| TimeScale | 4 | ふつう 1000 (ミリ秒) |
+| CurrentMediaTime | 8 | 最新のフラグメントの時刻。ライブでなければ 0 でもよい |
+| SmpteTimeCodeOffset | 8 | SMPTE のタイムコードとのずれ (ミリ秒)。使わなければ 0 |
+| MovieIdentifier | NUL 終わり | URL を作るのに使う名前 |
+| ServerEntryCount と表 | 1 + n | サーバの URL (望ましい順) |
+| QualityEntryCount と表 | 1 + n | 品質の名前 (高い順) |
+| DrmData、MetaData | NUL 終わり | DRM の情報、メタデータ |
+| SegmentRunTableCount と asrt | 1 + n | 1 以上 |
+| FragmentRunTableCount と afrt | 1 + n | 1 以上 |
+
+`tests/data/moov_first.f4v` には、abst の MetaData までの部分が入っています (asrt と afrt は無い)。
+
+```
+00000199: 0000 002a 6162 7374 0000 0000 0000 0001  ...*abst........
+000001a9: 0000 0003 e800 0000 0000 0000 0000 0000  ................
+000001b9: 0000 0000 0000 0000 0000                 ..........
+```
+
+version 0、flags 0、BootstrapinfoVersion 1、Profile・Live・Update が 0、TimeScale 0x3e8 (1000)、CurrentMediaTime と SmpteTimeCodeOffset が 0、その後に空の MovieIdentifier、ServerEntryCount 0、QualityEntryCount 0、空の DrmData と MetaData の 5 バイトです。
+
+asrt と afrt は「最初の番号と、同じ値が続く数」のランレングスの表で、次の項目の最初の番号の手前までが同じ値です。afrt の FragmentDuration が 0 の項目だけは、続く 1 バイトの DiscontinuityIndicator が意味を持ちます。
+
+| DiscontinuityIndicator | 意味 |
+|---|---|
+| 0 | プレゼンテーションの終わり |
+| 1 | フラグメントの番号が飛ぶ |
+| 2 | 時刻が飛ぶ |
+| 3 | 番号と時刻の両方が飛ぶ |
+| 4〜255 | 予約 |
+
+afra は、flags の後の 1 バイトの LongIDs (セグメントとフラグメントの番号が 32 ビット)、LongOffsets (位置が 64 ビット)、GlobalEntries (ほかのフラグメントの項目がある) の 3 ビットで、後ろの表の欄の幅が変わります。
+
+フラグメントの URL は `http://<ServerBaseUrl>/<MovieIdentifier><QualitySegmentUrlModifier>Seg<セグメントの番号>-Frag<フラグメントの番号>` です。番号に 0 を前に付けません。仕様書の例は `http://adobe.com/MyMovie/highSeg1-Frag210` です。
+
+### Adobe Mux Hint track
+
+`rtmp` のサンプルエントリを持つヒントの track は、FLV のタグと同じ形のパケットを持ちます。
+
+| モード | 値 | 中身 |
+|---|---|---|
+| immediate | 0 | ヒントのサンプルの中にメディアのデータを入れる (データが重複しうる) |
+| immediate noDuplication | 1 | 0 と同じだが、元の track の stco をヒントのサンプルの中のデータに向け、重複させない。チャンクは 1 サンプルずつになる |
+| sample | 2 | ヒントのサンプルは、元の track のサンプル番号とずれと長さを指す |
+
+FLV 互換のモードでは、ヒントのサンプルを並べた mdat が、FLV のファイルの一部とバイト単位で同じになります。パケットのヘッダの TagType は 8 (音声) と 9 (映像) で、18 (スクリプト) は使いません。
+
+## DRM
+
+暗号化した track は、サンプルエントリの type を `encv` (映像)、`enca` (音声)、`encr` (データ) に変え、元の type を `frma` に移します。各サンプルの前には、Access Unit Header が付きます。
+
+| 欄 | 大きさ | 中身 |
+|---|---|---|
+| EncryptedAU | 1 ビット | 1 ならこのサンプルは暗号化されている |
+| Reserved | 7 ビット | 0 |
+| IV | 16 バイト | EncryptedAU が 1 のときだけ。AES-CBC の IV |
+
+暗号化したサンプルは RFC 2630 のパディングで 16 バイトの倍数にします。足すバイトの値は足したバイト数で、もともと 16 の倍数でも 16 バイト (値は 16) を足します。
+
+![F4V の暗号化した track の box](https://raw.githubusercontent.com/wiki/yoya/IO_F4V/images/f4v-drm.svg)
+
+## 特別な値
+
+| 場所 | 値 | 意味 |
+|---|---|---|
+| ftyp の major_brand | `f4v ` (0x66347620) | 4 文字目は空白 |
+| ftyp の minor_version | | 参考の値。適合の判定に使わない |
+| BOXHEADER の TotalSize | 0 / 1 | ファイルの終わりまで / 64 ビットの ExtendedSize が続く |
+| mvhd、tkhd の Matrix | {0x00010000, 0, 0, 0, 0x00010000, 0, 0, 0, 0x40000000} | F4V では必ずこの値 |
+| mvhd の NextTrackID | 0 は不可 | 全ビット 1 は「未定」 |
+| tkhd の Flags | ビット 0 / 1 / 2 | track が有効 / プレゼンテーションに使う / プレビューに使う |
+| tkhd の Layer、AlternateGroup | 0 | F4V では 0 |
+| tkhd の Volume | 0x0100 / 0 | 音声の track / それ以外 |
+| elst の MediaTime | −1 | 空の編集 (隙間)。最後の編集にはしない |
+| elst の MediaRateInteger | 0 | dwell (止めて見せる)。既定は 1 |
+| mdhd の Language | 1 ビットの pad と 5 ビット × 3 | 各 5 ビットに 0x60 を足すと ASCII |
+| vmhd の Flags | 1 | 決まった値 |
+| url の Flags | 1 | メディアデータは同じファイル |
+| stsz の ConstantSize | 0 以外 | 全サンプルがこの大きさで、表は無い |
+| stss | 無し | 全サンプルがキーフレーム |
+| sdtp と SAMPLEFLAGS の 2 ビットの欄 | 0 / 1 / 2 / 3 | 不明 / はい / いいえ / 予約 |
+| SAMPLEFLAGS の SampleIsDifferenceSample | 0 / 1 | キーフレーム / それ以外 |
+| SAMPLEFLAGS の SampleDegradationPriority | 1 | 仕様書は「予約。1 にする」 |
+| tfhd の Flags | 0x000001 / 0x000002 / 0x000008 / 0x000010 / 0x000020 / 0x010000 | BaseDataOffset / SampleDescriptionIndex / 既定の長さ / 既定の大きさ / 既定のフラグがある / duration-is-empty |
+| trun の Flags | 0x000001 / 0x000004 / 0x000100 / 0x000200 / 0x000400 / 0x000800 | DataOffset / FirstSampleFlags / 長さ / 大きさ / フラグ / 表示時刻のずれがある。0x000004 と 0x000400 は同時に使わない |
+| tfra の NumberEntry | 0 | 全サンプルがランダムアクセスできる |
+| mfhd の SequenceNumber | 1 から | fragment ごとに 1 ずつ増える |
+| uuid (XMP) の UUID | `BE 7A CF CB 97 A9 42 E8 9C 71 99 94 91 E3 AF AC` | moov の直後に置き、64 MB まで |
+| schm の SchemeType | `adkm` | Adobe の DRM |
+
+`tests/data/basic.f4v` の映像の track の elst と mdhd です。
+
+```
+00000114: 0000 0024 6564 7473 0000 001c 656c 7374  ...$edts....elst
+00000124: 0000 0000 0000 0001 0000 f858 0000 0000  ...........X....
+00000134: 0001 0000 0000 0075 6d64 6961 0000 0020  .......umdia... 
+00000144: 6d64 6864 0000 0000 0000 0000 0000 0000  mdhd............
+00000154: 0000 5dc0 0000 f858 55c4 0000            ..]....XU...
+```
+
+elst は EntryCount 1 で、SegmentDuration 0xf858 (63576)、MediaTime 0、MediaRateInteger 1、MediaRateFraction 0 です。mdhd は TimeScale 0x5dc0 (24000)、Duration 63576、Language `55 c4` (pad 0 と 21、14、4 で `und`) です。
+
+SAMPLEFLAGS の 32 ビットの配置は、[ISOBMFF 形式](https://github.com/yoya/IO_ISOBMFF/wiki/Format) の「特別な値と決まり」の図にあります。
+
 # レベル 4: 実務
 
 ## フレームの位置の求め方 (仕様どおりの読み方)
@@ -315,6 +575,32 @@ IO_F4V (IO_ISOBMFF) はサンプルテーブルを解釈しないので、この
 - 表どうしの食い違い: stts、stsc、stsz のサンプルの数が合わないことがあります。どれかの表の終わりで止めるようにします。
 - 共通の注意は [ISOBMFF 形式](https://github.com/yoya/IO_ISOBMFF/wiki/Format) の「安全」にあります。
 
+## 仕様書 (Version 10.1) の誤り
+
+仕様書を ISO/IEC 14496-12 や ITU-T H.264、他の節と突き合わせると、次の食い違いがあります。
+
+| 場所 | 仕様書の記述 | 正しいと考えられるもの |
+|---|---|---|
+| 1.8.2 の H.264 のプロファイル | 77 = extended、88 = main | H.264 の profile_idc では 77 が Main、88 が Extended (ffmpeg の `AV_PROFILE_H264_MAIN` は 77) |
+| 2.9.1 mehd | BoxType = 'mehd' (0x6D766578) | 0x6D766578 は `mvex`。`mehd` は 0x6D656864 |
+| 冒頭の「New Boxes」の一覧 | `edit`、`hmdh` | 表 1 では `edts`、`hmhd` |
+| 2.8.8.8.7 adaf | Container: Key Info box ('adkm') | 表 2 では adkm の子。Key Info は `akey` の名前 |
+| 2.5.2.1 elst | 「mdhd? box」 | 疑問符が残ったまま |
+| 3.3 ilst | TagCount (UI32) の後に TAGRECORD | ffmpeg の書く ilst (iTunes 形式) に TagCount は無く、すぐ最初のタグの box が始まる |
+| Annex C.2 のセグメントの box の並び | ftyp、[afra]、[abst]、moov、rtmp、[mdat] | rtmp は表 1、表 2 では stsd の中のサンプルエントリで、最上位の box ではない |
+| 冒頭のライセンスの文 | Creative Commons Attribution Non-Commercial 3.0 | 続く URL は `by-nc-sa/3.0` で、名前と食い違う |
+
+ilst の TAGRECORD は、iTunes 形式のタグの box (長さ、名前、中に `data` の box) と同じ並びです。ffmpeg は `data` の後に DataType 1 (文字列) と予約の 0 を書きます。
+
+## ffmpeg の F4V の出力
+
+`ffmpeg -f f4v` (libavformat/movenc.c) は、MP4 と同じ書き手で、次のところだけが変わります。
+
+- ftyp の major_brand は `f4v `、minor_version は 0x200 (512)。主なブランドを互換ブランドの最初にもう一度書き、その後に `isom` `iso2` と、H.264 があれば `avc1` を書く。レベル 2 の `sample.f4v` の ftyp はこの形です。
+- mdat の直前に、8 バイトの `free` を書く。mdat が大きくなったときに 64 ビットの size のヘッダに使う空きで、`sample.f4v` の 32 バイト目の free がこれです。
+- 入れられる符号化方式は、`.mp3` (MP3)、`mp4a` (AAC)、`avc1` (H.264)、`VP6A`、`VP6F` だけ。
+- MIME タイプは `application/f4v`。
+
 ## 道具
 
 | 道具 | 使い方 |
@@ -341,8 +627,22 @@ size が 0 の mdat の後ろに box を書き足すと、その box も mdat �
 
 [テストデータ生成コード](https://github.com/yoya/IO_F4V/blob/master/tests/data/make.php) · [テストの期待値](https://github.com/yoya/IO_F4V/blob/master/tests/run.php)
 
+## うんちく
+
+- F4V と FLV: 仕様書の冒頭は、Flash の 2 つの入れ物を「H.264 と AAC のための F4V」と「Sorensen Spark や On2 VP6 などのための FLV」と分けています。F4V のサンプルエントリには VP6 の `VP6F` なども載っていますが、FLV のタグ (Annex E) は別の形式です。
+- 1 つの文書に 2 つの形式: 仕様書は F4V と FLV の両方を 1 冊にまとめています。FLV は SWF とは逆にビッグエンディアンで、F4V も ISOBMFF なのでビッグエンディアンです。
+- `.mp3`: MP3 のサンプルエントリは、3 文字の `mp3` の前に `.` (0x2E) を付けて 4 文字にしています。映像の `gif ` と `png ` は、後ろに空白 (0x20) を付けて 4 文字にしています。
+- Flash Player の版: F4V を再生できるのは Flash Player 9 Update 3 (9,0,115,0) からで、キューポイント、暗号化、ヒント、HTTP ストリーミングと 40 余りの box は 10,1,53,64 で加わりました。
+- ヒントの track と FLV: HTTP ストリーミングのヒントの track は、FLV のタグと同じ形のパケットを持ちます。FLV 互換のモードでは、パケットの後ろの Trailer に FLV の PreviousTagSize を入れ、mdat を FLV の一部と同じバイト列にできます。
+- 登録されていないブランド: `f4v ` は MP4RA のブランドの登録簿 (2026 年 11 月 20 日の版) にありません。
+
 ## 仕様
 
 - [Adobe Flash Video File Format Specification Version 10.1](https://veovera.org/docs/legacy/video-file-format-v10-1-spec.pdf) (F4V と FLV の仕様の写し)
 - ISO/IEC 14496-12 ISO base media file format (F4V の仕様は 2008 年版を参照、有償)
 - ISO/IEC 14496-15 (avcC などの、H.264 を ISOBMFF に入れる決まり、有償)
+- 上の Adobe の仕様書のうち、表 1 と表 2 (box の木)、1.8 (符号化方式)、2.8.8 (暗号化の box)、2.11 (HTTP ストリーミングの box)、3 章 (メタデータ)、Annex C (HTTP ストリーミング)、Annex D (暗号化したサンプル) を使っています
+- [FFmpeg libavformat/movenc.c](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/movenc.c) (`-f f4v` の ftyp、free、符号化方式の表)
+- [FFmpeg libavcodec/defs.h](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/defs.h) (H.264 のプロファイルの番号)
+- [MP4RA の登録簿](https://mp4ra.org/) ([データ](https://github.com/mp4ra/mp4ra.github.io/tree/main/CSV)、2026 年 11 月 20 日の版)
+- [RFC 2630](https://www.rfc-editor.org/rfc/rfc2630) 6.3 (暗号化したサンプルの詰め方)

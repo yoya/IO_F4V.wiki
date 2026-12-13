@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 390" width="820" height="390" font-family="sans-serif" font-size="12">
+  <rect width="820" height="390" fill="#fff"/>
+  <text x="20" y="26" font-size="15" font-weight="bold" fill="#222">暗号化した track (Adobe の DRM)</text>
+  <text x="20" y="48" fill="#666" font-size="11">左: stsd の中の box。橙は Adobe が決めた box。右: mdat の中の 1 サンプル</text>
+  <g font-family="monospace" fill="#222">
+    <text x="30" y="80">stsd</text>
+    <text x="50" y="102">encv (元は avc1 など)</text>
+    <text x="70" y="124">... 元のサンプルエントリの欄と box</text>
+    <text x="70" y="146">sinf</text>
+    <text x="90" y="168">frma   元の type</text>
+    <text x="90" y="190">schm   'adkm', version 1</text>
+    <text x="90" y="212">schi</text>
+  </g>
+  <g stroke="#c96" fill="#ffd9a8"><rect x="106" y="222" width="250" height="140" rx="4"/></g>
+  <g font-family="monospace" fill="#222">
+    <text x="110" y="238">adkm</text>
+    <text x="130" y="260">ahdr  版 1 か 2</text>
+    <text x="150" y="282">aprm</text>
+    <text x="170" y="304">aeib  'AES-CBC', 16</text>
+    <text x="170" y="326">akey  flxs (版 1 は APS)</text>
+    <text x="130" y="348">adaf  選択暗号 1, IV 16</text>
+  </g>
+  <text x="430" y="80" fill="#333">サンプル (Access Unit)</text>
+  <g stroke="#333">
+    <rect x="430" y="92" width="40" height="34" fill="#cfe3ff"/>
+    <rect x="470" y="92" width="110" height="34" fill="#e8e8e8"/>
+    <rect x="580" y="92" width="150" height="34" fill="#fde0e0"/>
+    <rect x="730" y="92" width="60" height="34" fill="#eadcff"/>
+  </g>
+  <g text-anchor="middle" fill="#222" font-size="11">
+    <text x="450" y="113">1+7</text><text x="525" y="113">IV (16)</text><text x="655" y="113">暗号化したデータ</text><text x="760" y="113">詰め</text>
+  </g>
+  <text x="430" y="150" fill="#333" font-size="11">先頭 1 ビット EncryptedAU、続く 7 ビットは 0</text>
+  <text x="430" y="170" fill="#333" font-size="11">EncryptedAU が 0 なら IV は無く、平文が続く</text>
+  <text x="430" y="190" fill="#333" font-size="11">詰め (RFC 2630): 長さを 16 の倍数にする</text>
+  <g font-family="monospace" font-size="11" fill="#222">
+    <text x="430" y="216">長さ mod 16 = 15 → 01</text>
+    <text x="430" y="234">長さ mod 16 = 14 → 02 02</text>
+    <text x="430" y="252">長さ mod 16 = 0  → 10 を 16 個</text>
+  </g>
+  <text x="430" y="290" fill="#666" font-size="11">選択暗号では、キーフレームだけを</text>
+  <text x="430" y="306" fill="#666" font-size="11">暗号化して処理を軽くできる。ヘッダは</text>
+  <text x="430" y="322" fill="#666" font-size="11">暗号化しないサンプルにも付ける</text>
+</svg>

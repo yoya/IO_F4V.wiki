@@ -41,7 +41,7 @@ build は stco (チャンクの位置) を書き直さないので、mdat より
 | ページ | 内容 |
 |---|---|
 | [利用方](https://github.com/yoya/IO_F4V/wiki/Usage) | box の木の表示、長さとトラックの調べ方、moov と mdat の順番の確かめ方 |
-| [F4V 形式](https://github.com/yoya/IO_F4V/wiki/Format) | F4V の構造の解説 (入門から実務まで、図付き) |
+| [F4V 形式](https://github.com/yoya/IO_F4V/wiki/Format) | F4V の構造の解説 (入門から実務まで。box の全一覧、HTTP ストリーミング、DRM、特別な値、仕様書の誤り、図付き) |
 
 メソッドの一覧や設計は [IO_ISOBMFF の Wiki](https://github.com/yoya/IO_ISOBMFF/wiki) にあります (IO_F4V が足したメソッドは無い)。
 
